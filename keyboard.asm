@@ -39,25 +39,46 @@ KEYBOARD_ISR:
 
 KEY_RELEASED:
     CMP BH, 4BH
-    JE RELEASE_LEFT
+    JNE .not_rel_left
+    JMP RELEASE_LEFT
+.not_rel_left:
 
     CMP BH, 4DH
-    JE RELEASE_RIGHT
+    JNE .not_rel_right
+    JMP RELEASE_RIGHT
+.not_rel_right:
 
     CMP BH, 2AH
-    JE RELEASE_SHIFT
+    JNE .not_rel_shift1
+    JMP RELEASE_SHIFT
+.not_rel_shift1:
 
     CMP BH, 36H
-    JE RELEASE_SHIFT
+    JNE .not_rel_shift2
+    JMP RELEASE_SHIFT
+.not_rel_shift2:
 
     CMP BH, 39H
-    JE RELEASE_SPACE
+    JNE .not_rel_space
+    JMP RELEASE_SPACE
+.not_rel_space:
 
     CMP BH, 01H
-    JE RELEASE_ESC
+    JNE .not_rel_esc
+    JMP RELEASE_ESC
+.not_rel_esc:
+
+    CMP BH, 19H
+    JNE .not_rel_p
+    JMP RELEASE_P
+.not_rel_p:
+
+    CMP BH, 1CH
+    JNE .not_rel_enter
+    JMP RELEASE_ENTER
+.not_rel_enter:
 
     JMP KEYBOARD_END
-
 
 RELEASE_LEFT:
     MOV BYTE [LEFT_KEY], 0
@@ -77,22 +98,44 @@ RELEASE_SPACE:
 
 KEY_PRESSED:
     CMP BH, 4BH
-    JE PRESS_LEFT
+    JNE .not_prs_left
+    JMP PRESS_LEFT
+.not_prs_left:
 
     CMP BH, 4DH
-    JE PRESS_RIGHT
+    JNE .not_prs_right
+    JMP PRESS_RIGHT
+.not_prs_right:
 
     CMP BH, 2AH
-    JE PRESS_SHIFT
+    JNE .not_prs_shift1
+    JMP PRESS_SHIFT
+.not_prs_shift1:
 
     CMP BH, 36H
-    JE PRESS_SHIFT
+    JNE .not_prs_shift2
+    JMP PRESS_SHIFT
+.not_prs_shift2:
 
     CMP BH, 39H
-    JE PRESS_SPACE
+    JNE .not_prs_space
+    JMP PRESS_SPACE
+.not_prs_space:
 
     CMP BH, 01H
-    JE PRESS_ESC
+    JNE .not_prs_esc
+    JMP PRESS_ESC
+.not_prs_esc:
+
+    CMP BH, 19H
+    JNE .not_prs_p
+    JMP PRESS_P
+.not_prs_p:
+
+    CMP BH, 1CH
+    JNE .not_prs_enter
+    JMP PRESS_ENTER
+.not_prs_enter:
 
     JMP KEYBOARD_END
 
@@ -119,6 +162,23 @@ RELEASE_ESC:
 
 PRESS_ESC:
     MOV BYTE [ESC_KEY], 1
+    JMP KEYBOARD_END
+
+
+RELEASE_P:
+    MOV BYTE [P_KEY], 0
+    JMP KEYBOARD_END
+
+PRESS_P:
+    MOV BYTE [P_KEY], 1
+    JMP KEYBOARD_END
+
+RELEASE_ENTER:
+    MOV BYTE [ENTER_KEY], 0
+    JMP KEYBOARD_END
+
+PRESS_ENTER:
+    MOV BYTE [ENTER_KEY], 1
     JMP KEYBOARD_END
 
 KEYBOARD_END: 

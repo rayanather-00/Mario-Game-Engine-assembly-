@@ -18,8 +18,12 @@ GAME_LOOP:
     CALL wait_tick
     CMP BYTE [ESC_KEY], 1
     JE EXIT_GAME
+    CALL handle_pause_state
+    CMP BYTE [is_paused], 1
+    JE PAUSED_LOOP
     ; UPDATE PLAYER
     CALL UPDATE_PLAYER_FRAME
+    call update_camera ;for mario camera scrolling-scrollas after 160px width but not backward
     ; CLEAR OFFSCREEN BUFFER
     MOV AX, [frame_segment]
     MOV ES, AX
@@ -32,6 +36,7 @@ GAME_LOOP:
     ; DRAW MAP
     PUSH WORD [cam_col]
     CALL draw_map
+    call draw_enemies
     ADD SP, 2
     ; DRAW MARIO
     MOV SI, mario
@@ -60,6 +65,21 @@ GAME_LOOP:
 
     POP DS
 
+    JMP GAME_LOOP
+PAUSED_LOOP:
+    PUSH DS
+    MOV AX, [frame_segment]
+    MOV DS, AX
+    XOR SI, SI
+    MOV AX, 0A000H
+    MOV ES, AX
+    XOR DI, DI
+    MOV CX, 32000
+    CLD
+    REP MOVSW
+    POP DS
+
+    CALL print_pause_text
     JMP GAME_LOOP
 
 EXIT_GAME:

@@ -19,3 +19,7 @@ SHIFT_KEY DB 0
 SPACE_KEY DB 0
 JUMP_HELDING DB 0
 ESC_KEY DB 0
+P_KEY:     db 0
+ENTER_KEY: db 0
+msg_paused: db "PAUSED", 0
+msg_cont:   db "PRESS ENTER", 0
