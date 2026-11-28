@@ -55,6 +55,10 @@ section .data.                                                                  
     max_enemies equ 6
 enemy_count: dw max_enemies
 
+is_paused: db 0
+
+
+
 enemy_list:
     ; 4 goombas
     db 1, -1
@@ -763,5 +767,187 @@ draw_enemies:
     pop ax
     ret
 
+load_level:
+    push ax
+    call map_reset
+    mov word [cam_x], 0
+    mov word [cam_col], 0
+    pop ax
+    ret
 
+;------------------------------
+dim_frame:
+    push ax
+    push bx
+    push dx
+    push di
+    push es
+
+    mov ax, [frame_segment]
+    mov es, ax
+
+    mov dx, 0
+.y_loop:
+    test dx, 1
+    jz .next_row
+
+    mov bx, 0
+.x_loop:
+    push dx
+    mov ax, 320
+    mul dx
+    add ax, bx
+    mov di, ax
+    pop dx
+
+    mov byte [es:di], 0
+
+    inc bx
+    cmp bx, 320
+    jl .x_loop
+
+.next_row:
+    inc dx
+    cmp dx, 200
+    jl .y_loop
+
+    pop es
+    pop di
+    pop dx
+    pop bx
+    pop ax
+    ret
+
+;------------------------------
+print_pause_text:
+    push ax
+    push bx
+    push dx
+    push si
+
+
+    mov ah, 02h
+    mov bh, 0
+    mov dh, 11
+    mov dl, 17
+    int 10h
+    mov si, msg_paused
+    call .print_z
+
+    mov ah, 02h
+    mov bh, 0
+    mov dh, 13
+    mov dl, 14
+    int 10h
+    mov si, msg_cont
+    call .print_z
+
+    pop si
+    pop dx
+    pop bx
+    pop ax
+    ret
+
+.print_z:
+    mov ah, 0Eh
+    mov bh, 0
+    mov bl, 15
+.ch_loop:
+    lodsb
+    test al, al
+    jz .ch_done
+    int 10h
+    jmp .ch_loop
+.ch_done:
+    ret
+
+;------------------------------
+draw_pause_box:
+
+    push ax
+    push bx
+    push cx
+    push dx
+    push di
+    push es
+
+    mov ax, [frame_segment]
+    mov es, ax
+
+    mov dx, 75
+.row_loop:
+    mov bx, 96
+    mov cx, 120
+
+.col_loop:
+    push ax
+    push cx
+    push dx
+    mov ax, 320
+    mul dx
+    add ax, bx
+    mov di, ax
+
+    cmp dx, 75
+    je .border
+    cmp dx, 124
+    je .border
+    cmp bx, 96
+    je .border
+    cmp bx, 215
+    je .border
+
+    mov byte [es:di], 0     
+    jmp .px_done
+
+.border:
+    mov byte [es:di], 15     
+
+.px_done:
+    pop dx
+    pop cx
+    pop ax
+    inc bx
+    loop .col_loop
+
+    inc dx
+    cmp dx, 125
+    jl .row_loop
+
+    pop es
+    pop di
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+
+
+
+;------------------------------
+handle_pause_state:
+    push ax
+
+    cmp byte [is_paused], 1
+    je .paused_state
+
+    cmp byte [P_KEY], 1
+    jne .done
+
+    mov byte [P_KEY], 0
+    mov byte [is_paused], 1
+    call dim_frame
+    call draw_pause_box
+    jmp .done
+
+.paused_state:
+    cmp byte [ENTER_KEY], 1
+    jne .done
+
+    mov byte [ENTER_KEY], 0
+    mov byte [is_paused], 0
+
+.done:
+    pop ax
+    ret
 prog_end:
