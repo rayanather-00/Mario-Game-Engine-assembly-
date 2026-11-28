@@ -52,6 +52,25 @@ section .data.                                                                  
     work_map: times 720 db 0     ;map we will be using
     frame_segment: dw 0
     last_tick: dw 0
+    max_enemies equ 6
+enemy_count: dw max_enemies
+
+enemy_list:
+    ; 4 goombas
+    db 1, -1
+    dw 192, 168
+    db 1, -1
+    dw 368, 168
+    db 1, -1
+    dw 528, 168
+    db 1, -1
+    dw 720, 168
+
+    ; 2 koopas
+    db 2, -1
+    dw 448, 168
+    db 2, -1
+    dw 656, 168
 
 ;--------------------------------------------------------------------------------
 ;--------------------------------------------------------------------------------
@@ -683,6 +702,64 @@ update_camera:
 .done:
     pop dx
     pop cx
+    pop ax
+    ret
+
+
+draw_enemies:
+    push ax
+    push bx
+    push cx
+    push dx
+    push si
+    push di
+
+    mov cx, [enemy_count]
+    test cx, cx
+    jz .done
+    mov di, enemy_list
+
+.loop_enemy:
+    mov al, [di]            ; type
+    cmp al, 0
+    je .next
+
+    mov bx, [di+2]          
+    sub bx, [cam_x]       
+    cmp bx, -16
+    jl .next
+    cmp bx, 320
+    jge .next
+
+    mov dx, [di+4]      
+
+    cmp al, 1
+    jne .chk_koopa
+    mov si, dino
+    jmp .draw_now
+
+.chk_koopa:
+    cmp al, 2
+    jne .next
+    mov si, turtle  
+
+.draw_now:
+    push cx
+    push di
+    call draw_16x16
+    pop di
+    pop cx
+
+.next:
+    add di, 6
+    loop .loop_enemy
+
+.done:
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
     pop ax
     ret
 

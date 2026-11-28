@@ -33,6 +33,7 @@ GAME_LOOP:
     ; DRAW MAP
     PUSH WORD [cam_col]
     CALL draw_map
+    call draw_enemies
     ADD SP, 2
     ; DRAW MARIO
     MOV SI, mario
