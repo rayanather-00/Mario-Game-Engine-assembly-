@@ -20,6 +20,7 @@ GAME_LOOP:
     JE EXIT_GAME
     ; UPDATE PLAYER
     CALL UPDATE_PLAYER_FRAME
+    call update_camera ;for mario camera scrolling-scrollas after 160px width but not backward
     ; CLEAR OFFSCREEN BUFFER
     MOV AX, [frame_segment]
     MOV ES, AX

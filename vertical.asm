@@ -91,50 +91,52 @@ UPDATE_POSITION:
     RET
 
 CHECK_SOLID_TILE:
-    PUSH BP
-    MOV BP,SP
-    PUSH BX
-    PUSH CX
-    PUSH DX
+    push bp
+    mov bp, sp
+    push bx
+    push cx
+    push dx
 
-    ; GET TILE ID
-    PUSH WORD [BP+6]       ; X
-    MOV AX,[BP+4]          ; Y
-    SUB AX,8               ; MAP STARTS AT SCREEN Y=8
-    PUSH AX
-    CALL get_tile
-    ADD SP,4
+    ; world_x = screen_x + [cam_x]
+    mov ax, [bp+6]
+    add ax, [cam_x]
+    push ax                 ; world X
 
-    ; CHECK SOLID TILE IDS
-    CMP AL,1
-    JE .SOLID
-    CMP AL,2
-    JE .SOLID
-    CMP AL,4
-    JE .SOLID
-    CMP AL,5
-    JE .SOLID
-    CMP AL,6
-    JE .SOLID
-    CMP AL,7
-    JE .SOLID
-    CMP AL,8
-    JE .SOLID
-    CMP AL,10
-    JE .SOLID
+    mov ax, [bp+4]          ; Y
+    sub ax, 8               ; map starts at screen Y=8
+    push ax
+    call get_tile
+    add sp, 4
 
-    MOV AL,0
-    JMP .DONE
+    cmp al, 1
+    je .solid
+    cmp al, 2
+    je .solid
+    cmp al, 4
+    je .solid
+    cmp al, 5
+    je .solid
+    cmp al, 6
+    je .solid
+    cmp al, 7
+    je .solid
+    cmp al, 8
+    je .solid
+    cmp al, 10
+    je .solid
 
-.SOLID:
-    MOV AL,1
+    mov al, 0
+    jmp .done
 
-.DONE:
-    POP DX
-    POP CX
-    POP BX
-    POP BP
-    RET
+.solid:
+    mov al, 1
+
+.done:
+    pop dx
+    pop cx
+    pop bx
+    pop bp
+    ret
 
 COLLIDE_HORIZONTAL:
     PUSH AX
@@ -175,15 +177,16 @@ COLLIDE_HORIZONTAL:
     JNE .DONE
 
 .RIGHT_HIT:
-    MOV AX,[MARIO_X]
-    ADD AX,15
-    AND AX,0FFF0H
-    SUB AX,16
-
-    MOV [MARIO_X],AX
-    MOV BYTE [MARIO_X_FRAC],0
-    MOV WORD [VELOCITY_X],0
-    JMP .DONE
+    mov ax, [MARIO_X]
+    add ax, [cam_x]
+    add ax, 15
+    and ax, 0FFF0h
+    sub ax, 16
+    sub ax, [cam_x]
+    mov [MARIO_X], ax
+    mov byte [MARIO_X_FRAC], 0
+    mov word [VELOCITY_X], 0
+    jmp .DONE
 
 .CHECK_LEFT:
     ; CHECK LEFT SIDE
@@ -212,13 +215,14 @@ COLLIDE_HORIZONTAL:
     JNE .DONE
 
 .LEFT_HIT:
-    MOV AX,[MARIO_X]
-    AND AX,0FFF0H
-    ADD AX,16
-
-    MOV [MARIO_X],AX
-    MOV BYTE [MARIO_X_FRAC],0
-    MOV WORD [VELOCITY_X],0
+    mov ax, [MARIO_X]
+    add ax, [cam_x]
+    and ax, 0FFF0h
+    add ax, 16
+    sub ax, [cam_x]
+    mov [MARIO_X], ax
+    mov byte [MARIO_X_FRAC], 0
+    mov word [VELOCITY_X], 0
 
 .DONE:
     POP BX

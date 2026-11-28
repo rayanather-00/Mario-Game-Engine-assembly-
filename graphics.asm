@@ -45,10 +45,14 @@ section .data.                                                                  
     map_rows equ 12
     map_size  equ 720   
     orig_map  equ tile_Map    ;duplicate map
+    camera_max equ 640;this is for scrolling
+    cam_col: dw 0
+    cam_x:   dw 0
+
     work_map: times 720 db 0     ;map we will be using
     frame_segment: dw 0
     last_tick: dw 0
-    cam_col: dw 0
+
 ;--------------------------------------------------------------------------------
 ;--------------------------------------------------------------------------------
 
@@ -84,12 +88,17 @@ draw_map:
     push si
     push di
 
-    mov ax, [bp+4]
-    cmp ax, map_cols-20
+    mov ax, [cam_x]
+    cmp ax, camera_max
     jbe .valid
-    mov ax, map_cols-20
+    mov ax, camera_max
 
 .valid:
+    mov bx, ax
+    and bx, 0fh
+    neg bx
+
+    shr ax, 4
     mov si, work_map
     add si, ax
 
@@ -97,24 +106,26 @@ draw_map:
     mov dx, 8
 
 .row_loop:
-    xor bx, bx
-    mov cx, 20
+    push bx
+    mov cx, 21
 
 .col_loop:
     xor ah, ah
     mov al, [si]
 
+    push cx
     push dx
     push bx
     push ax
     call DrawTile
-    add sp, 6
+    add sp, 8
 
     inc si
     add bx, 16
     loop .col_loop
 
-    add si, 40
+    pop bx
+    add si, 39
     add dx, 16
     dec di
     jnz .row_loop
@@ -274,56 +285,100 @@ not_zero:
     jmp near exit_draw
 
 .chk_pipe:
-    cmp al, 6                            
-    jne .chk_castle_bot
+    cmp al, 6
+    jne .chk_pipe_top
     mov si, pipe_Bottom
-    call draw_16x16
+    call draw_32x16
+    jmp near exit_draw
+
+.chk_pipe_top:
+    cmp al, 11
+    jne .chk_castle_bot
+    mov si, Pipe_top
+    call draw_32x16          
     jmp near exit_draw
 
 .chk_castle_bot:
-    cmp al, 7                              
+    cmp al, 7
     jne .chk_castle_top
     mov si, castle_Bottom
     call draw_16x16
     jmp near exit_draw
 
 .chk_castle_top:
-    cmp al, 8                               
+    cmp al, 8
     jne .chk_flag
     mov si, castle_Top
     call draw_16x16
     jmp near exit_draw
 
 .chk_flag:
-    cmp al, 9                              
-    jne .chk_gate
+    cmp al, 9
+    jne .chk_flag_top
     mov si, flag_Bottom
     call draw_16x16
     jmp near exit_draw
 
+.chk_flag_top:
+    cmp al, 12
+    jne .chk_gate
+    mov si, flag_Top
+    call draw_16x16           
+    jmp near exit_draw
+
 .chk_gate:
     cmp al, 10
-    je .is10                             
-    jmp near exit_draw
-    .is10:
-        push ax
-        push di
-        push bp
-        mov ax, 320
-        mul dx
-        add ax, bx
-        mov di, ax
-        mov bp, 16
-        xor al, al
-        cld
+    jne near exit_draw
+
+    push ax
+    push bx
+    push cx
+    push dx
+    push di
+    push bp
+
+    mov bp, 16
 .gate_row:
+    cmp dx, 0
+    jl .gate_next_row
+    cmp dx, 200
+    jge .gate_next_row
+
     mov cx, 16
-    rep stosb
-    add di, 320 - 16
+    mov ax, bx
+.gate_col:
+    cmp ax, 0
+    jl .gate_skip_px
+    cmp ax, 320
+    jge .gate_skip_px
+
+    push ax
+    push cx
+    push dx
+    mov cx, ax
+    mov ax, 320
+    mul dx
+    add ax, cx
+    mov di, ax
+    mov byte [es:di], 0
+    pop dx
+    pop cx
+    pop ax
+
+.gate_skip_px:
+    inc ax
+    loop .gate_col
+
+.gate_next_row:
+    inc dx
     dec bp
     jnz .gate_row
+
     pop bp
     pop di
+    pop dx
+    pop cx
+    pop bx
     pop ax
 
 exit_draw:
@@ -375,14 +430,47 @@ draw_16x16:
     mov bp, 16
     cld
 .row_loop:
+    push si
+
+    cmp dx, 0
+    jl .next_row
+    cmp dx, 200
+    jge .next_row
+
+    mov cx, 16
+    mov ax, bx
+    cmp ax, 0
+    jge .check_right
+
+    neg ax
+    cmp ax, cx
+    jge .next_row
+    add si, ax
+    sub cx, ax
+    xor ax, ax
+    jmp .calc_offset
+
+.check_right:
+    cmp ax, 320
+    jge .next_row
+    mov di, ax
+    add di, cx
+    cmp di, 320
+    jle .calc_offset
+    mov cx, 320
+    sub cx, ax
+
+.calc_offset:
+    push cx
+    mov cx, ax
     push dx
     mov ax, 320
     mul dx
-    add ax, bx
+    add ax, cx
     mov di, ax
     pop dx
+    pop cx
 
-    mov cx, 16
 .col_loop:
     lodsb
     test al, al
@@ -392,6 +480,9 @@ draw_16x16:
     inc di
     loop .col_loop
 
+.next_row:
+    pop si
+    add si, 16
     inc dx
     dec bp
     jnz .row_loop
@@ -404,8 +495,6 @@ draw_16x16:
     pop bx
     pop ax
     ret
-
-
 
 ;------------------------------
 
@@ -421,14 +510,41 @@ draw_16x32:
     mov bp, 32
     cld
 .row_loop:
+    push si
+
+    cmp dx, 0
+    jl .next_row
+    cmp dx, 200
+    jge .next_row
+
+    mov cx, 16
+    mov ax, bx
+    cmp ax, 0
+    jge .check_right
+
+    neg ax
+    cmp ax, cx
+    jge .next_row
+    add si, ax
+    sub cx, ax
+    xor ax, ax
+    jmp .calc_offset
+
+.check_right:
+    cmp ax, 320
+    jge .next_row
+
+.calc_offset:
+    push cx
+    mov cx, ax
     push dx
     mov ax, 320
     mul dx
-    add ax, bx
+    add ax, cx
     mov di, ax
     pop dx
+    pop cx
 
-    mov cx, 16
 .col_loop:
     lodsb
     test al, al
@@ -438,6 +554,9 @@ draw_16x32:
     inc di
     loop .col_loop
 
+.next_row:
+    pop si
+    add si, 16
     inc dx
     dec bp
     jnz .row_loop
@@ -450,5 +569,122 @@ draw_16x32:
     pop bx
     pop ax
     ret
+
+
+draw_32x16:
+    push ax
+    push bx
+    push cx
+    push dx
+    push si
+    push di
+    push bp
+
+    mov bp, 16
+    cld
+.row_loop:
+    push si
+
+    cmp dx, 0
+    jl .next_row
+    cmp dx, 200
+    jge .next_row
+
+    mov cx, 32
+    mov ax, bx
+    cmp ax, 0
+    jge .check_right
+
+    neg ax
+    cmp ax, cx
+    jge .next_row
+    add si, ax
+    sub cx, ax
+    xor ax, ax
+    jmp .calc_offset
+
+.check_right:
+    cmp ax, 320
+    jge .next_row
+    mov di, ax
+    add di, cx
+    cmp di, 320
+    jle .calc_offset
+    mov cx, 320
+    sub cx, ax
+
+.calc_offset:
+    push cx
+    mov cx, ax
+    push dx
+    mov ax, 320
+    mul dx
+    add ax, cx
+    mov di, ax
+    pop dx
+    pop cx
+
+.col_loop:
+    lodsb
+    test al, al
+    jz .skip_pixel
+    mov [es:di], al
+.skip_pixel:
+    inc di
+    loop .col_loop
+
+.next_row:
+    pop si
+    add si, 32
+    inc dx
+    dec bp
+    jnz .row_loop
+
+    pop bp
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+
+
+update_camera:
+    push ax
+    push cx
+    push dx
+
+    cmp word [MARIO_X], 160
+    jbe .done
+
+    mov ax, [MARIO_X]
+    sub ax, 160
+
+    mov cx, [cam_x]
+    add cx, ax
+    cmp cx, camera_max
+    jbe .check_forward
+    mov cx, camera_max
+
+.check_forward:
+    cmp cx, [cam_x]
+    jbe .done
+
+    mov dx, cx
+    sub dx, [cam_x]
+    mov [cam_x], cx
+    sub word [MARIO_X], dx
+
+    mov ax, cx
+    shr ax, 4
+    mov [cam_col], ax
+
+.done:
+    pop dx
+    pop cx
+    pop ax
+    ret
+
 
 prog_end:
