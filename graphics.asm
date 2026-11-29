@@ -744,8 +744,14 @@ draw_enemies:
 
 .chk_koopa:
     cmp al, 2
+    jne .chk_shell
+    mov si, turtle
+    jmp .draw_now
+
+.chk_shell:
+    cmp al, 3
     jne .next
-    mov si, turtle  
+    mov si, shell 
 
 .draw_now:
     push cx
