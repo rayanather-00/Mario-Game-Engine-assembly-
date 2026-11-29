@@ -1149,3 +1149,118 @@ handle_pause_state:
     pop ax
     ret
 prog_end:
+
+
+; FOR THE END OF THE GAME 
+print_end_text:
+    PUSH AX
+    PUSH BX
+    PUSH DX
+    PUSH SI
+
+    MOV AH, 02H
+    MOV BH, 0
+    MOV DH, 9
+    MOV DL, 16
+    INT 10H
+
+    MOV SI, msg_level_complete
+    CALL .PRINT
+
+    MOV AH, 02H
+    MOV BH, 0
+    MOV DH, 11
+    MOV DL, 13
+    INT 10H
+
+    MOV SI, msg_level_finished
+    CALL .PRINT
+
+    MOV AH, 02H
+    MOV BH, 0
+    MOV DH, 13
+    MOV DL, 12
+    INT 10H
+
+    MOV SI, msg_end_exit
+    CALL .PRINT
+
+    POP SI
+    POP DX
+    POP BX
+    POP AX
+    RET
+
+.PRINT:
+    MOV AH, 0EH
+    MOV BH, 0
+    MOV BL, 15
+
+.NEXT:
+    LODSB
+    CMP AL, 0
+    JE .DONE
+    INT 10H
+    JMP .NEXT
+
+.DONE:
+    RET
+draw_end_box:
+    PUSH AX
+    PUSH BX
+    PUSH CX
+    PUSH DX
+    PUSH DI
+    PUSH ES
+
+    MOV AX, [frame_segment]
+    MOV ES, AX
+
+    MOV DX, 55
+
+.ROW:
+    MOV BX, 64
+    MOV CX, 192
+
+.COL:
+    MOV AL, 1
+
+    ; GOLDEN BORDER
+    CMP DX, 55
+    JE .BORDER
+    CMP DX, 144
+    JE .BORDER
+    CMP BX, 64
+    JE .BORDER
+    CMP BX, 255
+    JE .BORDER
+
+    JMP SHORT .DRAW
+
+.BORDER:
+    MOV AL, 14
+
+.DRAW:
+    PUSH AX
+    MOV AX, 320
+    MUL DX
+    ADD AX, BX
+    MOV DI, AX
+    POP AX
+
+    MOV [ES:DI], AL
+
+    INC BX
+    LOOP .COL
+
+    INC DX
+    CMP DX, 145
+    JB .ROW
+
+    POP ES
+    POP DI
+    POP DX
+    POP CX
+    POP BX
+    POP AX
+    RET

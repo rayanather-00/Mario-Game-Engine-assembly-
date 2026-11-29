@@ -1,4 +1,3 @@
-
 ORG 100H
 JMP START
 
@@ -28,7 +27,10 @@ GAME_LOOP:
     CALL wait_tick
 
     CMP BYTE [ESC_KEY], 1
-    JE EXIT_GAME
+    JNE .CONTINUE_GAME
+    JMP NEAR EXIT_GAME
+
+.CONTINUE_GAME:
 
     CALL handle_pause_state
 
@@ -40,7 +42,20 @@ GAME_LOOP:
     CALL UPDATE_COIN_POP
 
     ; UPDATE CAMERA
+    ; UPDATE CAMERA
     CALL update_camera
+    CALL CHECK_VOID_DEATH
+
+   CMP BYTE [MARIO_DEAD], 1
+    JNE .CONTINUE_CHECK1
+    JMP NEAR EXIT_GAME
+    .CONTINUE_CHECK1:
+
+    CALL CHECK_LEVEL_END
+    CMP BYTE [LEVEL_COMPLETE], 1
+    JE END_LEVEL_SCREEN
+
+    CALL UPDATE_ENEMIES
     ; UPDATE DAMAGE PROTECTION
     CALL UPDATE_INVULNERABILITY
     ; CHECK ENEMY COLLISIONS
@@ -48,7 +63,9 @@ GAME_LOOP:
 
     ; CHECK PLAYER DEATH
     CMP BYTE [MARIO_DEAD], 1
-    JE EXIT_GAME
+    JNE .CONTINUE_CHECK
+    JMP NEAR EXIT_GAME
+    .CONTINUE_CHECK:
 
     ; CLEAR OFFSCREEN BUFFER
     MOV AX, [frame_segment]
@@ -123,6 +140,64 @@ PAUSED_LOOP:
     CALL print_pause_text
 
     JMP GAME_LOOP
+
+
+END_LEVEL_SCREEN:
+    ; CLEAR FRAME BUFFER
+    MOV AX, [frame_segment]
+    MOV ES, AX
+    XOR DI, DI
+    MOV CX, 32000
+    MOV AH, 500
+    MOV AL, 500
+    CLD
+    REP STOSW
+
+    ; DRAW FINAL SCENE
+    CALL draw_map
+    CALL draw_enemies
+
+    MOV SI, mario
+    MOV BX, [MARIO_X]
+    MOV DX, [MARIO_Y]
+    CALL draw_16x16
+
+    CALL DRAW_HUD
+
+    ; DRAW MENU BOX
+    CALL draw_pause_box
+
+    ; COPY FRAME BUFFER
+    PUSH DS
+    MOV AX, [frame_segment]
+    MOV DS, AX
+    XOR SI, SI
+    MOV AX, 0A000H
+    MOV ES, AX
+    XOR DI, DI
+    MOV CX, 32000
+    CLD
+    REP MOVSW
+    POP DS
+
+    ; DISPLAY MENU TEXT
+    CALL print_end_text
+
+.END_WAIT:
+    CALL wait_tick
+
+    CMP BYTE [ENTER_KEY], 1
+    JE .EXIT
+    CMP BYTE [ESC_KEY], 1
+    JE .EXIT
+
+    JMP .END_WAIT
+
+.EXIT:
+    MOV BYTE [ENTER_KEY], 0
+    MOV BYTE [ESC_KEY], 0
+    JMP EXIT_GAME
+
 
 EXIT_GAME:
     CALL UNINSTALL_KEYBOARD
