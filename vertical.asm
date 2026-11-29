@@ -769,7 +769,11 @@ CHECK_ENEMY_CONTACT:
     CMP BYTE [DI], 2
     JE .TURN_KOOPA
 
-    ; SHELL STOMP
+    ; STOP MOVING SHELL WHEN STOMPED
+    CMP BYTE [DI], 3
+    JNE .BOUNCE
+
+    MOV BYTE [DI+1], 0
     JMP NEAR .BOUNCE
 
 .KILL_GOOMBA:
@@ -778,6 +782,7 @@ CHECK_ENEMY_CONTACT:
 
 .TURN_KOOPA:
     MOV BYTE [DI], 3
+    MOV BYTE [DI+1], 0
     JMP NEAR .BOUNCE
 
 .BOUNCE:
@@ -794,6 +799,13 @@ CHECK_ENEMY_CONTACT:
     JMP NEAR .DONE
 
 .PLAYER_HIT:
+    CMP BYTE [DI], 3
+    JNE .DAMAGE_PLAYER
+    ; ONLY STATIONARY SHELLS CAN BE PUSHED
+    CMP BYTE [DI+1], 0
+    JE .PUSH_SHELL
+
+.DAMAGE_PLAYER:
     CMP WORD [INVULNERABLE_TIMER], 0
     JNE .DONE
 
@@ -829,6 +841,21 @@ CHECK_ENEMY_CONTACT:
     ADD DI, 6
     DEC CX
     JMP NEAR .ENEMY_LOOP
+
+.PUSH_SHELL:
+    MOV AX, [MARIO_X]
+    ADD AX, [cam_x]
+
+    CMP AX, [DI+2]
+    JB .PUSH_RIGHT
+
+.PUSH_LEFT:
+    MOV BYTE [DI+1], -4
+    JMP NEAR .DONE
+
+.PUSH_RIGHT:
+    MOV BYTE [DI+1], 4
+    JMP NEAR .DONE
 
 .DONE:
     POP DI
@@ -970,6 +997,283 @@ UPDATE_COIN_POP:
     MOV BYTE [COIN_POP_ACTIVE], 0
     INC WORD [COIN_COUNT]
     ADD WORD [SCORE], 200
+
+.DONE:
+    RET
+
+
+
+;for DEATH from void
+
+CHECK_VOID_DEATH:
+    PUSH AX
+
+    CMP WORD [MARIO_Y], 200
+    JB .DONE
+
+    CMP WORD [INVULNERABLE_TIMER], 0
+    JNE .DONE
+
+    DEC BYTE [MARIO_HEALTH]
+
+    CMP BYTE [MARIO_HEALTH], 0
+    JE .GAME_OVER
+
+    ; RESPAWN MARIO
+    MOV AX, [RESPAWN_X]
+    MOV [MARIO_X], AX
+
+    MOV AX, [RESPAWN_Y]
+    MOV [MARIO_Y], AX
+
+    MOV WORD [VELOCITY_X], 0
+    MOV WORD [VELOCITY_Y], 0
+
+    MOV BYTE [MARIO_X_FRAC], 0
+    MOV BYTE [MARIO_Y_FRAC], 0
+
+    MOV WORD [cam_x], 0
+    MOV BYTE [ON_GROUND], 0
+
+    MOV WORD [INVULNERABLE_TIMER], 60
+    JMP .DONE
+
+.GAME_OVER:
+    MOV BYTE [MARIO_DEAD], 1
+
+.DONE:
+    POP AX
+    RET
+
+UPDATE_ENEMIES:
+    PUSH AX
+    PUSH CX
+    PUSH DI
+
+    MOV CX, [enemy_count]
+    MOV DI, enemy_list
+
+.ENEMY_LOOP:
+    CMP CX, 0
+    JE .DONE
+
+    CMP BYTE [DI], 0
+    JE .NEXT
+
+    ; SHELL MOVEMENT
+    CMP BYTE [DI], 3
+    JE .SHELL
+
+    ; NORMAL ENEMY MOVEMENT
+    CALL CHECK_ENEMY_PATH
+
+    CMP AL, 1
+    JNE .MOVE_NORMAL
+
+    NEG BYTE [DI+1]
+
+.MOVE_NORMAL:
+    MOV AL, [DI+1]
+    CBW
+    ADD [DI+2], AX
+    JMP .NEXT
+
+.SHELL:
+    CMP BYTE [DI+1], 0
+    JE .NEXT
+
+    CALL CHECK_ENEMY_WALL
+
+    CMP AL, 1
+    JNE .MOVE_SHELL
+
+    ; SHELL STOPS AT WALL
+    MOV BYTE [DI+1], 0
+    JMP .NEXT
+
+.MOVE_SHELL:
+    MOV AL, [DI+1]
+    CBW
+    ADD [DI+2], AX
+
+    CALL SHELL_KILL_ENEMIES
+
+.NEXT:
+    ADD DI, 6
+    DEC CX
+    JMP .ENEMY_LOOP
+
+.DONE:
+    POP DI
+    POP CX
+    POP AX
+    RET
+
+CHECK_ENEMY_WALL:
+    PUSH BX
+    PUSH DX
+
+    MOV AX, [DI+2]
+
+    CMP BYTE [DI+1], 0
+    JG .RIGHT
+
+    ; CHECK LEFT SIDE
+    DEC AX
+    JMP .CHECK
+
+.RIGHT:
+    ; CHECK RIGHT SIDE
+    ADD AX, 16
+
+.CHECK:
+    SUB AX, [cam_x]
+
+    MOV BX, [DI+4]
+    ADD BX, 8
+
+    PUSH AX
+    PUSH BX
+    CALL IS_SOLID_TILE
+    ADD SP, 4
+
+    POP DX
+    POP BX
+    RET
+
+
+CHECK_ENEMY_GROUND:
+    PUSH BX
+
+    MOV AX, [DI+2]
+
+    CMP BYTE [DI+1], 0
+    JG .RIGHT
+
+    DEC AX
+    JMP .CHECK
+
+.RIGHT:
+    ADD AX, 16
+
+.CHECK:
+    SUB AX, [cam_x]
+
+    MOV BX, [DI+4]
+    ADD BX, 16
+
+    PUSH AX
+    PUSH BX
+    CALL IS_SOLID_TILE
+    ADD SP, 4
+
+    POP BX
+    RET
+
+
+CHECK_ENEMY_PATH:
+    CALL CHECK_ENEMY_WALL
+
+    CMP AL, 1
+    JE .BLOCKED
+
+    CALL CHECK_ENEMY_GROUND
+
+    CMP AL, 1
+    JNE .BLOCKED
+
+    XOR AL, AL
+    RET
+
+.BLOCKED:
+    MOV AL, 1
+    RET 
+
+SHELL_KILL_ENEMIES:
+    PUSH AX
+    PUSH BX
+    PUSH CX
+    PUSH DX
+    PUSH SI
+    PUSH DI
+    PUSH BP
+
+    MOV AX, [DI+2]
+    MOV BX, [DI+4]
+
+    MOV SI, enemy_list
+    MOV CX, [enemy_count]
+
+.LOOP:
+    CMP CX, 0
+    JE .DONE
+
+    ; DON'T CHECK THE SHELL ITSELF
+    CMP SI, DI
+    JE .NEXT
+
+    CMP BYTE [SI], 0
+    JE .NEXT
+
+    ; DON'T DESTROY OTHER SHELLS
+    CMP BYTE [SI], 3
+    JE .NEXT
+
+    ; HORIZONTAL COLLISION
+    MOV DX, [SI+2]
+    MOV BP, DX
+    ADD BP, 16
+    CMP AX, BP
+    JAE .NEXT
+
+    MOV BP, AX
+    ADD BP, 16
+    CMP BP, DX
+    JBE .NEXT
+
+    ; VERTICAL COLLISION
+    MOV DX, [SI+4]
+    MOV BP, DX
+    ADD BP, 16
+    CMP BX, BP
+    JAE .NEXT
+
+    MOV BP, BX
+    ADD BP, 16
+    CMP BP, DX
+    JBE .NEXT
+
+    ; KILL ENEMY
+    MOV BYTE [SI], 0
+
+.NEXT:
+    ADD SI, 6
+    DEC CX
+    JMP .LOOP
+
+.DONE:
+    POP BP
+    POP DI
+    POP SI
+    POP DX
+    POP CX
+    POP BX
+    POP AX
+    RET
+
+
+;FOR THE ENDING OF THE GAME
+CHECK_LEVEL_END:
+    CMP BYTE [LEVEL_COMPLETE], 1
+    JE .DONE
+
+    MOV AX, [MARIO_X]
+    ADD AX, [cam_x]
+    ADD AX, 16
+    CMP AX, LEVEL_END_X
+    JB .DONE
+
+    MOV BYTE [LEVEL_COMPLETE], 1
 
 .DONE:
     RET

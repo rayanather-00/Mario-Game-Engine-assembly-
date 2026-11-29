@@ -42,6 +42,13 @@ HUD_DIGIT_COUNT DB 0
 RESPAWN_X DW 0
 RESPAWN_Y DW 0
 
+;FOR THE ENDING OF THE GAME
+LEVEL_COMPLETE: db 0
+LEVEL_END_X equ 896
+
+msg_level_complete db 'LEVEL COMPLETE!', 0
+msg_level_finished db 'YOU FINISHED THE LEVEL!', 0
+msg_end_exit db 'PRESS ENTER TO EXIT', 0
 
 
 hud_font:
