@@ -17,6 +17,11 @@ START:
 
     CALL sky_palette
     CALL map_reset
+    MOV AX, [MARIO_X]
+    MOV [RESPAWN_X], AX
+
+    MOV AX, [MARIO_Y]
+    MOV [RESPAWN_Y], AX
     CALL INSTALL_KEYBOARD
 
 GAME_LOOP:
@@ -30,12 +35,14 @@ GAME_LOOP:
     CMP BYTE [is_paused], 1
     JE PAUSED_LOOP
 
-    ; UPDATE PLAYER MOVEMENT
     CALL UPDATE_PLAYER_FRAME
+
+    CALL UPDATE_COIN_POP
 
     ; UPDATE CAMERA
     CALL update_camera
-
+    ; UPDATE DAMAGE PROTECTION
+    CALL UPDATE_INVULNERABILITY
     ; CHECK ENEMY COLLISIONS
     CALL CHECK_ENEMY_CONTACT
 
@@ -57,7 +64,11 @@ GAME_LOOP:
     REP STOSW
 
     ; DRAW MAP
+    ; DRAW MAP
     CALL draw_map
+
+    ; DRAW POPPED COIN
+    CALL draw_coin_pop
 
     ; DRAW ENEMIES
     CALL draw_enemies
@@ -68,7 +79,7 @@ GAME_LOOP:
     MOV DX, [MARIO_Y]
 
     CALL draw_16x16
-
+    CALL DRAW_HUD
     ; COPY OFFSCREEN BUFFER TO VIDEO MEMORY
     PUSH DS
 

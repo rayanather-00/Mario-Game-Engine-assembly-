@@ -344,9 +344,16 @@ not_zero:
 
 .chk_flag_top:
     cmp al, 12
-    jne .chk_gate
+    jne .chk_used
     mov si, flag_Top
     call draw_16x16           
+    jmp near exit_draw
+
+.chk_used:
+    cmp al, 13
+    jne .chk_gate
+    mov si, Empty_question
+    call draw_16x16
     jmp near exit_draw
 
 .chk_gate:
@@ -781,6 +788,191 @@ load_level:
     pop ax
     ret
 
+draw_coin_pop:
+    CMP BYTE [COIN_POP_ACTIVE], 0
+    JE .DONE
+
+    PUSH AX
+    PUSH BX
+    PUSH DX
+    PUSH SI
+
+    MOV SI, coin
+    MOV BX, [COIN_POP_X]
+    SUB BX, [cam_x]
+    MOV DX, [COIN_POP_Y]
+
+    CALL draw_16x16
+
+    POP SI
+    POP DX
+    POP BX
+    POP AX
+
+.DONE:
+    RET
+
+DRAW_HUD_CHAR:
+    PUSH AX
+    PUSH BX
+    PUSH CX
+    PUSH DX
+    PUSH SI
+    PUSH DI
+    PUSH BP
+
+    MOV [HUD_X], BX
+    MOV [HUD_Y], DX
+
+    XOR AH, AH
+    SHL AX, 3
+    MOV SI, hud_font
+    ADD SI, AX
+
+    MOV DI, DX
+    SHL DI, 6
+    MOV AX, DX
+    SHL AX, 8
+    ADD DI, AX
+    ADD DI, BX
+
+    MOV BP, 8
+
+.ROW:
+    MOV AL, [SI]
+    MOV AH, 80H
+    MOV CX, 8
+
+.COL:
+    TEST AL, AH
+    JZ .SKIP_PIXEL
+    MOV BYTE [ES:DI], 15
+
+.SKIP_PIXEL:
+    SHR AH, 1
+    INC DI
+    LOOP .COL
+
+    ADD DI, 312
+    INC SI
+    DEC BP
+    JNZ .ROW
+
+    POP BP
+    POP DI
+    POP SI
+    POP DX
+    POP CX
+    POP BX
+    POP AX
+    RET
+
+DRAW_HUD_NUMBER:
+    PUSH AX
+    PUSH BX
+    PUSH CX
+    PUSH DX
+
+    MOV [HUD_X], BX
+    MOV [HUD_Y], DX
+    MOV BYTE [HUD_DIGIT_COUNT], 0
+
+    CMP AX, 0
+    JNE .CONVERT
+
+    PUSH WORD 0
+    MOV BYTE [HUD_DIGIT_COUNT], 1
+    JMP .DRAW
+
+.CONVERT:
+    XOR DX, DX
+    MOV CX, 10
+    DIV CX
+    PUSH DX
+    INC BYTE [HUD_DIGIT_COUNT]
+    CMP AX, 0
+    JNE .CONVERT
+
+.DRAW:
+    XOR CX, CX
+    MOV CL, [HUD_DIGIT_COUNT]
+
+.NEXT_DIGIT:
+    POP AX
+    MOV BX, [HUD_X]
+    MOV DX, [HUD_Y]
+    CALL DRAW_HUD_CHAR
+    ADD WORD [HUD_X], 8
+    LOOP .NEXT_DIGIT
+
+    POP DX
+    POP CX
+    POP BX
+    POP AX
+    RET
+
+DRAW_HUD:
+    PUSH AX
+    PUSH BX
+    PUSH DX
+    PUSH CX
+
+    ; HP LABEL
+    MOV AL, 10
+    MOV BX, 240
+    MOV DX, 5
+    CALL DRAW_HUD_CHAR
+
+    MOV AL, 11
+    MOV BX, 248
+    MOV DX, 5
+    CALL DRAW_HUD_CHAR
+
+    ; THREE HEARTS
+    MOV CX, 3
+    MOV BX, 264
+
+.HEART_LOOP:
+    MOV AL, 15
+    CMP CL, [MARIO_HEALTH]
+    JG .EMPTY_HEART
+
+    MOV AL, 14
+
+.EMPTY_HEART:
+    MOV DX, 5
+    CALL DRAW_HUD_CHAR
+
+    ADD BX, 10
+    LOOP .HEART_LOOP
+
+    ; COIN LABEL
+    MOV AL, 12
+    MOV BX, 240
+    MOV DX, 17
+    CALL DRAW_HUD_CHAR
+
+    MOV AX, [COIN_COUNT]
+    MOV BX, 250
+    MOV DX, 17
+    CALL DRAW_HUD_NUMBER
+
+    ; SCORE LABEL
+    MOV AL, 13
+    MOV BX, 240
+    MOV DX, 29
+    CALL DRAW_HUD_CHAR
+
+    MOV AX, [SCORE]
+    MOV BX, 250
+    MOV DX, 29
+    CALL DRAW_HUD_NUMBER
+
+    POP CX
+    POP DX
+    POP BX
+    POP AX
+    RET
 ;------------------------------
 dim_frame:
     push ax
