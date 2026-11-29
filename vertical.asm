@@ -28,39 +28,40 @@ END_START_JUMP:
 ;vertical moment
 UPDATE_VERTICAL:
     PUSH AX
-    ; CHECK IF MARIO IS AIRBORNE
-    CMP BYTE [ON_GROUND], 1
-    JE END_VERTICAL
 
-    ; APPLY GRAVITY
+    CMP BYTE [ON_GROUND], 1
+    JNE .apply_gravity
+    JMP near END_VERTICAL
+
+.apply_gravity:
     MOV AX, [VELOCITY_Y]
     ADD AX, GRAVITY
 
-    ; CHECK MAXIMUM FALL SPEED
     CMP AX, MAX_FALL_SPEED
-    JLE SAVE_VERTICAL_SPEED
+    JLE .save_speed
 
     MOV AX, MAX_FALL_SPEED
 
-
-SAVE_VERTICAL_SPEED:
-
+.save_speed:
     MOV [VELOCITY_Y], AX
-; VARIABLE JUMP HEIGHT
-    ; CHECK IF MARIO IS MOVING UPWARD
-    CMP WORD [VELOCITY_Y], 0
-    JGE END_VERTICAL
 
-    ; CHECK IF SPACE IS STILL PRESSED
+    CMP WORD [VELOCITY_Y], 0
+    JL .check_space
+    JMP near END_VERTICAL
+
+.check_space:
     CMP BYTE [SPACE_KEY], 1
-    JE END_VERTICAL
-    ; CHECK UPWARD SPEED CUTOFF
+    JNE .check_cutoff
+    JMP near END_VERTICAL
+
+.check_cutoff:
     CMP WORD [VELOCITY_Y], JUMP_CUTOFF
-    JGE END_VERTICAL
-    ; CUT THE JUMP SHORT
+    JL .cut_jump
+    JMP near END_VERTICAL
+
+.cut_jump:
     MOV AX, JUMP_CUTOFF
     MOV [VELOCITY_Y], AX
-
 
 END_VERTICAL:
     POP AX
@@ -89,238 +90,6 @@ UPDATE_POSITION:
 
     POP AX
     RET
-
-CHECK_SOLID_TILE:
-    push bp
-    mov bp, sp
-    push bx
-    push cx
-    push dx
-
-    ; world_x = screen_x + [cam_x]
-    mov ax, [bp+6]
-    add ax, [cam_x]
-    push ax                 ; world X
-
-    mov ax, [bp+4]          ; Y
-    sub ax, 8               ; map starts at screen Y=8
-    push ax
-    call get_tile
-    add sp, 4
-
-    cmp al, 1
-    je .solid
-    cmp al, 2
-    je .solid
-    cmp al, 4
-    je .solid
-    cmp al, 5
-    je .solid
-    cmp al, 6
-    je .solid
-    cmp al, 7
-    je .solid
-    cmp al, 8
-    je .solid
-    cmp al, 10
-    je .solid
-
-    mov al, 0
-    jmp .done
-
-.solid:
-    mov al, 1
-
-.done:
-    pop dx
-    pop cx
-    pop bx
-    pop bp
-    ret
-
-COLLIDE_HORIZONTAL:
-    PUSH AX
-    PUSH BX
-
-    CMP WORD [VELOCITY_X],0
-    JNE .CHECK_DIRECTION
-    JMP .DONE
-
-    .CHECK_DIRECTION:
-    JL .CHECK_LEFT
-
-    ; CHECK RIGHT SIDE
-    MOV AX,[MARIO_X]
-    ADD AX,15
-    MOV BX,[MARIO_Y]
-    INC BX
-
-    PUSH AX
-    PUSH BX
-    CALL CHECK_SOLID_TILE
-    ADD SP,4
-
-    CMP AL,1
-    JE .RIGHT_HIT
-
-    MOV AX,[MARIO_X]
-    ADD AX,15
-    MOV BX,[MARIO_Y]
-    ADD BX,14
-
-    PUSH AX
-    PUSH BX
-    CALL CHECK_SOLID_TILE
-    ADD SP,4
-
-    CMP AL,1
-    JNE .DONE
-
-.RIGHT_HIT:
-    mov ax, [MARIO_X]
-    add ax, [cam_x]
-    add ax, 15
-    and ax, 0FFF0h
-    sub ax, 16
-    sub ax, [cam_x]
-    mov [MARIO_X], ax
-    mov byte [MARIO_X_FRAC], 0
-    mov word [VELOCITY_X], 0
-    jmp .DONE
-
-.CHECK_LEFT:
-    ; CHECK LEFT SIDE
-    MOV AX,[MARIO_X]
-    MOV BX,[MARIO_Y]
-    INC BX
-
-    PUSH AX
-    PUSH BX
-    CALL CHECK_SOLID_TILE
-    ADD SP,4
-
-    CMP AL,1
-    JE .LEFT_HIT
-
-    MOV AX,[MARIO_X]
-    MOV BX,[MARIO_Y]
-    ADD BX,14
-
-    PUSH AX
-    PUSH BX
-    CALL CHECK_SOLID_TILE
-    ADD SP,4
-
-    CMP AL,1
-    JNE .DONE
-
-.LEFT_HIT:
-    mov ax, [MARIO_X]
-    add ax, [cam_x]
-    and ax, 0FFF0h
-    add ax, 16
-    sub ax, [cam_x]
-    mov [MARIO_X], ax
-    mov byte [MARIO_X_FRAC], 0
-    mov word [VELOCITY_X], 0
-
-.DONE:
-    POP BX
-    POP AX
-    RET
-
-COLLIDE_VERTICAL:
-    PUSH AX
-    PUSH BX
-
-    MOV BYTE [ON_GROUND],0
-
-    CMP WORD [VELOCITY_Y],0
-    JL .CHECK_UP
-
-    ; CHECK BELOW MARIO
-    MOV AX,[MARIO_X]
-    INC AX
-    MOV BX,[MARIO_Y]
-    ADD BX,15
-
-    PUSH AX
-    PUSH BX
-    CALL CHECK_SOLID_TILE
-    ADD SP,4
-
-    CMP AL,1
-    JE .LAND
-
-    MOV AX,[MARIO_X]
-    ADD AX,14
-    MOV BX,[MARIO_Y]
-    ADD BX,15
-
-    PUSH AX
-    PUSH BX
-    CALL CHECK_SOLID_TILE
-    ADD SP,4
-
-    CMP AL,1
-    JNE .DONE
-
-.LAND:
-    MOV AX,[MARIO_Y]
-    ADD AX,15
-    SUB AX,8
-    AND AX,0FFF0H
-    ADD AX,8
-    SUB AX,16
-
-    MOV [MARIO_Y],AX
-    MOV BYTE [MARIO_Y_FRAC],0
-    MOV WORD [VELOCITY_Y],0
-    MOV BYTE [ON_GROUND],1
-    MOV BYTE [JUMP_HELDING],0
-    JMP .DONE
-
-.CHECK_UP:
-    ; CHECK ABOVE MARIO
-    MOV AX,[MARIO_X]
-    INC AX
-    MOV BX,[MARIO_Y]
-
-    PUSH AX
-    PUSH BX
-    CALL CHECK_SOLID_TILE
-    ADD SP,4
-
-    CMP AL,1
-    JE .HIT_HEAD
-
-    MOV AX,[MARIO_X]
-    ADD AX,14
-    MOV BX,[MARIO_Y]
-
-    PUSH AX
-    PUSH BX
-    CALL CHECK_SOLID_TILE
-    ADD SP,4
-
-    CMP AL,1
-    JNE .DONE
-
-.HIT_HEAD:
-    MOV AX,[MARIO_Y]
-    SUB AX,8
-    AND AX,0FFF0H
-    ADD AX,24
-
-    MOV [MARIO_Y],AX
-    MOV BYTE [MARIO_Y_FRAC],0
-    MOV WORD [VELOCITY_Y],0
-
-.DONE:
-    POP BX
-    POP AX
-    RET
-
 
 ; CHECK MARIO LEVEL BOUNDARIES
 CHECK_BOUNDARIES:
@@ -380,8 +149,8 @@ UPDATE_PLAYER_FRAME:
     CALL UPDATE_POSITION
 
     ; HANDLE COLLISIONS
-    CALL COLLIDE_VERTICAL
-    CALL COLLIDE_HORIZONTAL
+    CALL CHECK_GROUND_CEILING
+    CALL CHECK_WALL_CONTACT
 
     ; CHECK SCREEN EDGES
     CALL CHECK_BOUNDARIES
@@ -502,10 +271,12 @@ AIR_CONTROL: ;in air contorl
 
 AIR_MOVE_LEFT: ; 
     MOV BYTE [FACING_DIRECTION], 0
-    CMP WORD [VELOCITY_X], 0 ; BRAKE IF MOVING RIGHT
-    JG BRAKE_RIGHT
+    CMP WORD [VELOCITY_X], 0
+    JLE .air_left_accelerate
+    JMP near BRAKE_RIGHT
 
-    MOV AX, [VELOCITY_X]  ; ACCELERATE LEFT
+.air_left_accelerate:
+    MOV AX, [VELOCITY_X]
     SUB AX, WALK_ACCEL
     MOV [VELOCITY_X], AX
     CALL CHECK_LEFT_LIMIT
@@ -515,8 +286,10 @@ AIR_MOVE_LEFT: ;
 AIR_MOVE_RIGHT: ;(same for above jsut for the right side)
     MOV BYTE [FACING_DIRECTION], 1
     CMP WORD [VELOCITY_X], 0
-    JL BRAKE_LEFT
+    JGE .air_right_accelerate
+    JMP near BRAKE_LEFT
 
+.air_right_accelerate:
     MOV AX, [VELOCITY_X]
     ADD AX, WALK_ACCEL
     MOV [VELOCITY_X], AX
@@ -530,6 +303,430 @@ END_AIR_CONTROL:
     RET
 
 END_HORIZONTAL:
+    POP BX
+    POP AX
+    RET
+
+
+
+
+
+
+; EVERYTHING RELATED TO COLLISION
+
+IS_SOLID_TILE:
+    PUSH BP
+    MOV BP, SP
+    PUSH BX
+    PUSH CX
+    PUSH DX
+    PUSH SI
+
+    ; CONVERT SCREEN X INTO WORLD X
+    MOV AX, [BP+6]
+    ADD AX, [cam_x]
+    PUSH AX
+
+    ; CONVERT SCREEN Y INTO MAP Y
+    MOV AX, [BP+4]
+    SUB AX, 8
+    PUSH AX
+
+    CALL get_tile
+    ADD SP, 4
+
+    ; SOLID TILE IDS
+    CMP AL, 1
+    JE .SOLID
+    CMP AL, 2
+    JE .SOLID
+    CMP AL, 4
+    JE .SOLID
+    CMP AL, 5
+    JE .SOLID
+    CMP AL, 6
+    JE .SOLID
+    CMP AL, 7
+    JE .SOLID
+    CMP AL, 8
+    JE .SOLID
+    CMP AL, 10
+    JE .SOLID
+    CMP AL, 11
+    JE .SOLID
+
+    XOR AL, AL
+    JMP NEAR .DONE
+
+.SOLID:
+    MOV AL, 1
+
+.DONE:
+    POP SI
+    POP DX
+    POP CX
+    POP BX
+    POP BP
+    RET
+
+
+    CHECK_WALL_CONTACT:
+        PUSH AX
+        PUSH BX
+
+        CMP WORD [VELOCITY_X], 0
+        JNE .CHECK_DIRECTION
+        JMP NEAR .DONE
+
+    .CHECK_DIRECTION:
+        JL .CHECK_LEFT
+
+        ; CHECK RIGHT UPPER CORNER
+        MOV AX, [MARIO_X]
+        ADD AX, 15
+        MOV BX, [MARIO_Y]
+        INC BX
+        PUSH AX
+        PUSH BX
+        CALL IS_SOLID_TILE
+        ADD SP, 4
+
+        CMP AL, 1
+        JE .RIGHT_HIT
+
+        ; CHECK RIGHT LOWER CORNER
+        MOV AX, [MARIO_X]
+        ADD AX, 15
+        MOV BX, [MARIO_Y]
+        ADD BX, 14
+        PUSH AX
+        PUSH BX
+        CALL IS_SOLID_TILE
+        ADD SP, 4
+
+        CMP AL, 1
+        JE .RIGHT_HIT
+        JMP NEAR .DONE
+
+    .RIGHT_HIT:
+        MOV AX, [MARIO_X]
+        ADD AX, [cam_x]
+        ADD AX, 15
+        AND AX, 0FFF0H
+        SUB AX, 16
+        SUB AX, [cam_x]
+
+        MOV [MARIO_X], AX
+        MOV BYTE [MARIO_X_FRAC], 0
+        MOV WORD [VELOCITY_X], 0
+        JMP NEAR .DONE
+
+    .CHECK_LEFT:
+        ; CHECK LEFT UPPER CORNER
+        MOV AX, [MARIO_X]
+        MOV BX, [MARIO_Y]
+        INC BX
+        PUSH AX
+        PUSH BX
+        CALL IS_SOLID_TILE
+        ADD SP, 4
+
+        CMP AL, 1
+        JE .LEFT_HIT
+
+        ; CHECK LEFT LOWER CORNER
+        MOV AX, [MARIO_X]
+        MOV BX, [MARIO_Y]
+        ADD BX, 14
+        PUSH AX
+        PUSH BX
+        CALL IS_SOLID_TILE
+        ADD SP, 4
+
+        CMP AL, 1
+    JNE .CHECK_LEFT_LOWER
+    JMP NEAR .LEFT_HIT
+
+    .CHECK_LEFT_LOWER:
+        ; CHECK LEFT LOWER CORNER
+        JMP NEAR .DONE
+
+    .LEFT_HIT:
+        MOV AX, [MARIO_X]
+        ADD AX, [cam_x]
+        AND AX, 0FFF0H
+        ADD AX, 16
+        SUB AX, [cam_x]
+
+        MOV [MARIO_X], AX
+        MOV BYTE [MARIO_X_FRAC], 0
+        MOV WORD [VELOCITY_X], 0
+
+    .DONE:
+        POP BX
+        POP AX
+        RET
+
+
+CHECK_GROUND_CEILING:
+    PUSH AX
+    PUSH BX
+
+    MOV BYTE [ON_GROUND], 0
+
+    CMP WORD [VELOCITY_Y], 0
+    JGE .CHECK_NOT_UP
+    JMP NEAR .CHECK_UP
+
+.CHECK_NOT_UP:
+    JG .CHECK_DOWN
+
+    ; CHECK ONE PIXEL BELOW MARIO'S FEET
+    MOV AX, [MARIO_X]
+    INC AX
+    MOV BX, [MARIO_Y]
+    ADD BX, 16
+    PUSH AX
+    PUSH BX
+    CALL IS_SOLID_TILE
+    ADD SP, 4
+
+    CMP AL, 1
+    JE .STANDING
+
+    MOV AX, [MARIO_X]
+    ADD AX, 14
+    MOV BX, [MARIO_Y]
+    ADD BX, 16
+    PUSH AX
+    PUSH BX
+    CALL IS_SOLID_TILE
+    ADD SP, 4
+
+    CMP AL, 1
+    JE .STANDING
+    JMP NEAR .DONE
+
+.STANDING:
+    MOV BYTE [ON_GROUND], 1
+    JMP NEAR .DONE
+
+.CHECK_DOWN:
+    ; CHECK BELOW MARIO
+    MOV AX, [MARIO_X]
+    INC AX
+    MOV BX, [MARIO_Y]
+    ADD BX, 15
+    PUSH AX
+    PUSH BX
+    CALL IS_SOLID_TILE
+    ADD SP, 4
+
+    CMP AL, 1
+    JE .LAND
+
+    MOV AX, [MARIO_X]
+    ADD AX, 14
+    MOV BX, [MARIO_Y]
+    ADD BX, 15
+    PUSH AX
+    PUSH BX
+    CALL IS_SOLID_TILE
+    ADD SP, 4
+
+    CMP AL, 1
+    JE .LAND
+    JMP NEAR .DONE
+
+.LAND:
+    ; PLACE MARIO ON TOP OF THE TILE
+    MOV AX, [MARIO_Y]
+    ADD AX, 15
+    SUB AX, 8
+    AND AX, 0FFF0H
+    ADD AX, 8
+    SUB AX, 16
+
+    MOV [MARIO_Y], AX
+    MOV BYTE [MARIO_Y_FRAC], 0
+    MOV WORD [VELOCITY_Y], 0
+    MOV BYTE [ON_GROUND], 1
+    MOV BYTE [JUMP_HELDING], 0
+    JMP NEAR .DONE
+
+.CHECK_UP:
+    ; CHECK ABOVE MARIO
+    MOV AX, [MARIO_X]
+    INC AX
+    MOV BX, [MARIO_Y]
+    PUSH AX
+    PUSH BX
+    CALL IS_SOLID_TILE
+    ADD SP, 4
+
+    CMP AL, 1
+    JE .HIT_HEAD
+
+    MOV AX, [MARIO_X]
+    ADD AX, 14
+    MOV BX, [MARIO_Y]
+    PUSH AX
+    PUSH BX
+    CALL IS_SOLID_TILE
+    ADD SP, 4
+
+    CMP AL, 1
+    JE .HIT_HEAD
+    JMP NEAR .DONE
+
+.HIT_HEAD:
+    ; PUSH MARIO BELOW THE CEILING TILE
+    MOV AX, [MARIO_Y]
+    SUB AX, 8
+    AND AX, 0FFF0H
+    ADD AX, 24
+
+    MOV [MARIO_Y], AX
+    MOV BYTE [MARIO_Y_FRAC], 0
+    MOV WORD [VELOCITY_Y], 0
+
+.DONE:
+    POP BX
+    POP AX
+    RET
+
+
+CHECK_ENEMY_CONTACT:
+    PUSH AX
+    PUSH BX
+    PUSH CX
+    PUSH DX
+    PUSH DI
+
+    CMP BYTE [MARIO_DEAD], 1
+    JNE .START_CHECK
+    JMP NEAR .DONE
+
+.START_CHECK:
+    MOV CX, [enemy_count]
+    MOV DI, enemy_list
+
+.ENEMY_LOOP:
+    CMP CX, 0
+    JNE .CHECK_ENEMY
+    JMP NEAR .DONE
+
+.CHECK_ENEMY:
+    ; SKIP DEFEATED ENEMIES
+    CMP BYTE [DI], 0
+    JNE .CHECK_HORIZONTAL
+    JMP NEAR .NEXT_ENEMY
+
+.CHECK_HORIZONTAL:
+    ; MARIO WORLD X
+    MOV AX, [MARIO_X]
+    ADD AX, [cam_x]
+
+    ; ENEMY X
+    MOV BX, [DI+2]
+
+    ; CHECK HORIZONTAL OVERLAP
+    MOV DX, AX
+    ADD DX, 16
+    CMP DX, BX
+    JA .HORIZONTAL_OVERLAP_1
+    JMP NEAR .NEXT_ENEMY
+
+.HORIZONTAL_OVERLAP_1:
+    MOV DX, BX
+    ADD DX, 16
+    CMP AX, DX
+    JB .HORIZONTAL_OVERLAP_2
+    JMP NEAR .NEXT_ENEMY
+
+.HORIZONTAL_OVERLAP_2:
+    ; MARIO Y
+    MOV AX, [MARIO_Y]
+
+    ; ENEMY Y
+    MOV BX, [DI+4]
+
+    ; CHECK VERTICAL OVERLAP
+    MOV DX, AX
+    ADD DX, 16
+    CMP DX, BX
+    JA .VERTICAL_OVERLAP_1
+    JMP NEAR .NEXT_ENEMY
+
+.VERTICAL_OVERLAP_1:
+    MOV DX, BX
+    ADD DX, 16
+    CMP AX, DX
+    JB .VERTICAL_OVERLAP_2
+    JMP NEAR .NEXT_ENEMY
+
+.VERTICAL_OVERLAP_2:
+    ; COLLISION DETECTED
+    CMP WORD [VELOCITY_Y], 0
+    JG .CHECK_STOMP
+    JMP NEAR .PLAYER_HIT
+
+.CHECK_STOMP:
+    ; CHECK IF MARIO IS LANDING ON ENEMY
+    MOV AX, [MARIO_Y]
+    ADD AX, 16
+    MOV BX, [DI+4]
+    ADD BX, 8
+    CMP AX, BX
+    JBE .STOMP
+    JMP NEAR .PLAYER_HIT
+
+.STOMP:
+    CMP BYTE [DI], 1
+    JE .KILL_GOOMBA
+
+    CMP BYTE [DI], 2
+    JE .TURN_KOOPA
+
+    ; SHELL STOMP
+    JMP NEAR .BOUNCE
+
+.KILL_GOOMBA:
+    MOV BYTE [DI], 0
+    JMP NEAR .BOUNCE
+
+.TURN_KOOPA:
+    MOV BYTE [DI], 3
+    JMP NEAR .BOUNCE
+
+.BOUNCE:
+    ; PLACE MARIO ABOVE THE ENEMY
+    MOV AX, [DI+4]
+    SUB AX, 16
+    MOV [MARIO_Y], AX
+    MOV BYTE [MARIO_Y_FRAC], 0
+
+    ; BOUNCE MARIO UPWARD
+    MOV WORD [VELOCITY_Y], 0FD00H
+    MOV BYTE [ON_GROUND], 0
+    MOV BYTE [JUMP_HELDING], 0
+    JMP NEAR .DONE
+
+.PLAYER_HIT:
+    MOV BYTE [MARIO_DEAD], 1
+    MOV WORD [VELOCITY_X], 0
+    MOV WORD [VELOCITY_Y], 0
+    JMP NEAR .DONE
+
+.NEXT_ENEMY:
+    ADD DI, 6
+    DEC CX
+    JMP NEAR .ENEMY_LOOP
+
+.DONE:
+    POP DI
+    POP DX
+    POP CX
     POP BX
     POP AX
     RET
