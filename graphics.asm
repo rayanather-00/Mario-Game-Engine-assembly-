@@ -33,6 +33,11 @@ section .data.                                                                  
     %include "shrmelf.inc"
     %include "shell.inc"
     %include "shellsnw.inc"
+    %include "spr_djk.inc"
+    %include "yjhspr.inc"
+    %include "yjhs.inc"
+    %include "djk.inc"
+
 
 
 
@@ -1264,3 +1269,290 @@ draw_end_box:
     POP BX
     POP AX
     RET
+
+
+
+
+GET_CHAR_SPRITE:
+    push ax
+    push bx
+
+    cmp byte [SELECTED_CHAR], 1
+    jne .not_santa
+    jmp near .char_santa
+.not_santa:
+    cmp byte [SELECTED_CHAR], 2
+    jne .not_dokja
+    jmp near .char_dokja
+.not_dokja:
+    cmp byte [SELECTED_CHAR], 3
+    jne .char_mario
+    jmp near .char_yjh
+.char_mario:
+
+    ; --- 0: MARIO ---
+    cmp byte [ON_GROUND], 0
+    jne .mario_not_jump
+    jmp near .mario_jump
+.mario_not_jump:
+    cmp word [VELOCITY_X], 0
+    je .mario_idle
+    call .check_step
+    cmp byte [ANIM_FRAME], 0
+    je .mario_idle
+    cmp byte [FACING_DIRECTION], 0
+    je .mario_run_l
+    mov si, mario_run
+    jmp near .done
+.mario_run_l:
+    mov si, mario_run_left
+    jmp near .done
+.mario_jump:
+    cmp byte [FACING_DIRECTION], 0
+    je .mario_jump_l
+    mov si, mario_jump
+    jmp near .done
+.mario_jump_l:
+    mov si, mario_jump_left
+    jmp near .done
+.mario_idle:
+    cmp byte [FACING_DIRECTION], 0
+    je .mario_idle_l
+    mov si, mario
+    jmp near .done
+.mario_idle_l:
+    mov si, mario_left
+    jmp near .done
+
+    ; --- 1: SANTA ---
+.char_santa:
+    cmp byte [ON_GROUND], 0
+    jne .santa_not_jump
+    jmp near .santa_jump
+.santa_not_jump:
+    cmp word [VELOCITY_X], 0
+    je .santa_idle
+    call .check_step
+    cmp byte [ANIM_FRAME], 0
+    je .santa_idle
+    cmp byte [FACING_DIRECTION], 0
+    je .santa_run_l
+    mov si, santa_run
+    jmp near .done
+.santa_run_l:
+    mov si, santa_run_left
+    jmp near .done
+.santa_jump:
+    cmp byte [FACING_DIRECTION], 0
+    je .santa_jump_l
+    mov si, santa_jump
+    jmp near .done
+.santa_jump_l:
+    mov si, santa_jump_left
+    jmp near .done
+.santa_idle:
+    cmp byte [FACING_DIRECTION], 0
+    je .santa_idle_l
+    mov si, santa
+    jmp near .done
+.santa_idle_l:
+    mov si, santa_left
+    jmp near .done
+
+    ; --- 2: DOKJA ---
+.char_dokja:
+    cmp byte [ON_GROUND], 0
+    jne .dokja_not_jump
+    jmp near .dokja_jump
+.dokja_not_jump:
+    cmp word [VELOCITY_X], 0
+    je .dokja_idle
+    call .check_step
+    cmp byte [ANIM_FRAME], 0
+    je .dokja_idle
+    cmp byte [FACING_DIRECTION], 0
+    je .dokja_run_l
+    mov si, dokja_run
+    jmp near .done
+.dokja_run_l:
+    mov si, dokja_run_left
+    jmp near .done
+.dokja_jump:
+    cmp byte [FACING_DIRECTION], 0
+    je .dokja_jump_l
+    mov si, dokja_jump
+    jmp near .done
+.dokja_jump_l:
+    mov si, dokja_jump_left
+    jmp near .done
+.dokja_idle:
+    cmp byte [FACING_DIRECTION], 0
+    je .dokja_idle_l
+    mov si, dokja
+    jmp near .done
+.dokja_idle_l:
+    mov si, dokja_left
+    jmp near .done
+
+    ; --- 3: YJH ---
+.char_yjh:
+    cmp byte [ON_GROUND], 0
+    jne .yjh_not_jump
+    jmp near .yjh_jump
+.yjh_not_jump:
+    cmp word [VELOCITY_X], 0
+    je .yjh_idle
+    call .check_step
+    cmp byte [ANIM_FRAME], 0
+    je .yjh_idle
+    cmp byte [FACING_DIRECTION], 0
+    je .yjh_run_l
+    mov si, yjh_run
+    jmp near .done
+.yjh_run_l:
+    mov si, yjh_run_left
+    jmp near .done
+.yjh_jump:
+    cmp byte [FACING_DIRECTION], 0
+    je .yjh_jump_l
+    mov si, yjh_jump
+    jmp near .done
+.yjh_jump_l:
+    mov si, yjh_jump_left
+    jmp near .done
+.yjh_idle:
+    cmp byte [FACING_DIRECTION], 0
+    je .yjh_idle_l
+    mov si, yjh
+    jmp near .done
+.yjh_idle_l:
+    mov si, yjh_left
+    jmp near .done
+
+.check_step:
+    mov ax, [MARIO_X]
+    add ax, [cam_x]
+    mov bx, ax
+    sub ax, [LAST_ANIM_X]
+    jns .abs_ok
+    neg ax
+.abs_ok:
+    cmp ax, 5
+    jb .step_done
+    mov [LAST_ANIM_X], bx
+    xor byte [ANIM_FRAME], 1
+.step_done:
+    ret
+
+.done:
+    pop bx
+    pop ax
+    ret
+
+DRAW_CHAR_SELECT:
+    push ax
+    push bx
+    push dx
+    push si
+    push es
+
+    ; Clear offscreen buffer to sky color (250)
+    mov ax, [frame_segment]
+    mov es, ax
+    xor di, di
+    mov cx, 32000
+    mov ah, 250
+    mov al, 250
+    cld
+    rep stosw
+
+    ; Draw preview sprite in center
+    mov byte [ON_GROUND], 1
+    mov word [VELOCITY_X], 0
+    call GET_CHAR_SPRITE
+    mov bx, 152
+    mov dx, 95
+    call draw_16x16
+
+    ; Copy buffer to VGA memory (0A000h)
+    push ds
+    mov ax, [frame_segment]
+    mov ds, ax
+    xor si, si
+    mov ax, 0A000h
+    mov es, ax
+    xor di, di
+    mov cx, 32000
+    cld
+    rep movsw
+    pop ds
+
+    ; Print menu text via BIOS teletype
+    mov ah, 02h
+    mov bh, 0
+    mov dh, 5
+    mov dl, 11
+    int 10h
+    mov si, msg_char_menu
+    call .print_str
+
+    mov ah, 02h
+    mov bh, 0
+    mov dh, 8
+    mov dl, 14
+    int 10h
+    mov si, msg_char_0
+    call .print_str
+
+    mov ah, 02h
+    mov bh, 0
+    mov dh, 9
+    mov dl, 14
+    int 10h
+    mov si, msg_char_1
+    call .print_str
+
+    mov ah, 02h
+    mov bh, 0
+    mov dh, 10
+    mov dl, 14
+    int 10h
+    mov si, msg_char_2
+    call .print_str
+
+    mov ah, 02h
+    mov bh, 0
+    mov dh, 11
+    mov dl, 14
+    int 10h
+    mov si, msg_char_3
+    call .print_str
+
+    ; Show active selection index at bottom
+    mov ah, 02h
+    mov bh, 0
+    mov dh, 17
+    mov dl, 4
+    int 10h
+    mov si, msg_char_hint
+    call .print_str
+
+    pop es
+    pop si
+    pop dx
+    pop bx
+    pop ax
+    ret
+
+.print_str:
+    mov ah, 0Eh
+    mov bh, 0
+    mov bl, 15
+.next_ch:
+    lodsb
+    test al, al
+    jz .str_done
+    int 10h
+    jmp .next_ch
+.str_done:
+    ret

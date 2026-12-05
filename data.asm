@@ -49,8 +49,18 @@ LEVEL_END_X equ 896
 msg_level_complete db 'LEVEL COMPLETE!', 0
 msg_level_finished db 'YOU FINISHED THE LEVEL!', 0
 msg_end_exit db 'PRESS ENTER TO EXIT', 0
+ANIM_FRAME DB 0
+LAST_ANIM_X DW 0
 
+SELECTED_CHAR DB 0          ; 0 is Mario, 1 isSanta, 2 is Dokja, 3 is YJH
+CHAR_SELECTED DB 0          
 
+msg_char_menu:  db "SELECT CHARACTER", 0
+msg_char_0:     db "0. MARIO", 0
+msg_char_1:     db "1. SANTA", 0
+msg_char_2:     db "2. DOKJA", 0
+msg_char_3:     db "3. YJH", 0
+msg_char_hint:  db "0-3 OR LEFT/RIGHT, ENTER TO START", 0
 hud_font:
 ; 0-9
 db 3Ch,66h,6Eh,76h,66h,66h,3Ch,00h
