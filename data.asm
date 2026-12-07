@@ -61,6 +61,8 @@ msg_char_1:     db "1. SANTA", 0
 msg_char_2:     db "2. DOKJA", 0
 msg_char_3:     db "3. YJH", 0
 msg_char_hint:  db "0-3 OR LEFT/RIGHT, ENTER TO START", 0
+IS_BONUS_LEVEL DB 0         ; 0 = normal level, 1 = Christmas bonus level
+init_enemy_list: dw 192, 168, 368, 168, 528, 168, 720, 168, 448, 168, 656, 168
 hud_font:
 ; 0-9
 db 3Ch,66h,6Eh,76h,66h,66h,3Ch,00h
