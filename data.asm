@@ -87,3 +87,12 @@ db 3Ch,66h,60h,3Ch,06h,66h,3Ch,00h
 db 66h,0FFh,0FFh,0FFh,7Eh,3Ch,18h,00h
 ; Empty heart
 db 66h,99h,81h,81h,42h,24h,18h,00h
+
+
+
+
+
+; timer 
+GAME_TIME DW 400
+TIMER_TICKS DB 0
+last_timer_tick DW 0
