@@ -851,7 +851,7 @@ DRAW_HUD_CHAR:
 .COL:
     TEST AL, AH
     JZ .SKIP_PIXEL
-    MOV BYTE [ES:DI], 15
+    MOV BYTE [ES:DI], 4 ;for color red
 
 .SKIP_PIXEL:
     SHR AH, 1
@@ -950,7 +950,17 @@ DRAW_HUD:
 
     ADD BX, 10
     LOOP .HEART_LOOP
+    ; DRAW TIMER LABEL (S)
+    MOV AL, 13
+    MOV BX, 5
+    MOV DX, 5
+    CALL DRAW_HUD_CHAR
 
+    ; DRAW TIMER VALUE
+    MOV AX, [GAME_TIME]
+    MOV BX, 15
+    MOV DX, 5
+    CALL DRAW_HUD_NUMBER
     ; COIN LABEL
     MOV AL, 12
     MOV BX, 240

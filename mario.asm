@@ -7,6 +7,7 @@ JMP START
 %include "keyboard.asm"
 %include "speed.asm"
 %include "vertical.asm"
+%include "timer.asm"
 
 START:
     CALL make_segment
@@ -76,7 +77,7 @@ CHAR_SELECT_LOOP:
 
 GAME_LOOP:
     CALL wait_tick
-
+     CALL UPDATE_GAME_TIMER ;this is timer
     CMP BYTE [ESC_KEY], 1
     JNE .CONTINUE_GAME
     JMP NEAR EXIT_GAME
