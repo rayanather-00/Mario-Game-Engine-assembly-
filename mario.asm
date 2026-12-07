@@ -9,6 +9,8 @@ JMP START
 %include "speed.asm"
 %include "vertical.asm"
 %include "timer.asm"
+%include "level.asm"
+%include "game.asm"
 START:
     CALL make_segment
 
