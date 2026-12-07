@@ -4,11 +4,11 @@ JMP START
 %include "constant.inc"
 %include "data.asm"
 %include "graphics.asm"
+%include "game_ui.asm"
 %include "keyboard.asm"
 %include "speed.asm"
 %include "vertical.asm"
 %include "timer.asm"
-
 START:
     CALL make_segment
 
@@ -32,7 +32,7 @@ CHAR_SELECT_LOOP:
 
     CMP BYTE [ESC_KEY], 1
     JNE .NO_ESC
-    JMP NEAR EXIT_GAME
+    JMP NEAR GAME_OVER_SCREEN
     .NO_ESC:
 
     CMP BYTE [ENTER_KEY], 1
@@ -80,7 +80,7 @@ GAME_LOOP:
      CALL UPDATE_GAME_TIMER ;this is timer
     CMP BYTE [ESC_KEY], 1
     JNE .CONTINUE_GAME
-    JMP NEAR EXIT_GAME
+    JMP NEAR GAME_OVER_SCREEN
 
 .CONTINUE_GAME:
 
@@ -100,7 +100,7 @@ GAME_LOOP:
 
    CMP BYTE [MARIO_DEAD], 1
     JNE .CONTINUE_CHECK1
-    JMP NEAR EXIT_GAME
+    JMP NEAR GAME_OVER_SCREEN
     .CONTINUE_CHECK1:
 
     CALL CHECK_LEVEL_END
@@ -116,7 +116,7 @@ GAME_LOOP:
     ; CHECK PLAYER DEATH
     CMP BYTE [MARIO_DEAD], 1
     JNE .CONTINUE_CHECK
-    JMP NEAR EXIT_GAME
+    JMP NEAR GAME_OVER_SCREEN
     .CONTINUE_CHECK:
 
     ; CLEAR OFFSCREEN BUFFER
@@ -192,63 +192,8 @@ PAUSED_LOOP:
 
     JMP GAME_LOOP
 
-
 END_LEVEL_SCREEN:
-    ; CLEAR FRAME BUFFER
-    MOV AX, [frame_segment]
-    MOV ES, AX
-    XOR DI, DI
-    MOV CX, 32000
-    MOV AH, 250
-    MOV AL, 250
-    CLD
-    REP STOSW
-
-    ; DRAW FINAL SCENE
-    CALL draw_map
-    CALL draw_enemies
-
-    call GET_CHAR_SPRITE
-    MOV BX, [MARIO_X]
-    MOV DX, [MARIO_Y]
-    CALL draw_16x16
-
-    CALL DRAW_HUD
-
-    ; DRAW MENU BOX
-    CALL draw_pause_box
-
-    ; COPY FRAME BUFFER
-    PUSH DS
-    MOV AX, [frame_segment]
-    MOV DS, AX
-    XOR SI, SI
-    MOV AX, 0A000H
-    MOV ES, AX
-    XOR DI, DI
-    MOV CX, 32000
-    CLD
-    REP MOVSW
-    POP DS
-
-    ; DISPLAY MENU TEXT
-    CALL print_end_text
-
-.END_WAIT:
-    CALL wait_tick
-
-    CMP BYTE [ENTER_KEY], 1
-    JE .EXIT
-    CMP BYTE [ESC_KEY], 1
-    JE .EXIT
-
-    JMP .END_WAIT
-
-.EXIT:
-    MOV BYTE [ENTER_KEY], 0
-    MOV BYTE [ESC_KEY], 0
-    JMP EXIT_GAME
-
+    JMP NEAR VICTORY_SCREEN
 
 EXIT_GAME:
     CALL UNINSTALL_KEYBOARD
