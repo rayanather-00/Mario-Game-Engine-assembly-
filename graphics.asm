@@ -14,6 +14,7 @@ section .data.                                                                  
     %include "emptyQue.inc"
     %include "castleUp.inc"
     %include "castleTp.inc"
+    %include "SnepQues.inc"
 
 
     ;characters
@@ -274,41 +275,53 @@ DrawTile:
     mov dx, [bp+8]
 
     cmp al, 0
-    jne not_zero                               
+    jne not_zero
     jmp near exit_draw
 
 not_zero:
-    cmp al, 1                              
+    cmp al, 1
     jne .chk_stair
     mov si, grass_block
     call draw_16x16
     jmp near exit_draw
 
 .chk_stair:
-    cmp al, 2                              
+    cmp al, 2
     jne .chk_coin
     mov si, Stair_block
     call draw_16x16
     jmp near exit_draw
 
 .chk_coin:
-    cmp al, 3                            
+    cmp al, 3
     jne .chk_ques
     mov si, coin
     call draw_16x16
     jmp near exit_draw
 
 .chk_ques:
-    cmp al, 4                              
+    cmp al, 4
     jne .chk_brick
+    cmp byte [IS_BONUS_LEVEL], 1
+    jne .norm_ques
+    mov si, snow_question       
+    jmp .draw_ques_now
+.norm_ques:
     mov si, question
+.draw_ques_now:
     call draw_16x16
     jmp near exit_draw
 
 .chk_brick:
-    cmp al, 5                             
+    cmp al, 5
     jne .chk_pipe
+    cmp byte [IS_BONUS_LEVEL], 1
+    jne .norm_brick
+    mov si, brick_snow         
+    jmp .draw_brick_now
+.norm_brick:
     mov si, brick
+.draw_brick_now:
     call draw_16x16
     jmp near exit_draw
 
@@ -323,20 +336,32 @@ not_zero:
     cmp al, 11
     jne .chk_castle_bot
     mov si, Pipe_top
-    call draw_32x16          
+    call draw_32x16
     jmp near exit_draw
 
 .chk_castle_bot:
     cmp al, 7
     jne .chk_castle_top
+    cmp byte [IS_BONUS_LEVEL], 1
+    jne .norm_castle_bot
+    mov si, brick_snow   
+    jmp .draw_castle_bot
+.norm_castle_bot:
     mov si, castle_Bottom
+.draw_castle_bot:
     call draw_16x16
     jmp near exit_draw
 
 .chk_castle_top:
     cmp al, 8
     jne .chk_flag
+    cmp byte [IS_BONUS_LEVEL], 1
+    jne .norm_castle_top
+    mov si, brick_snow   
+    jmp .draw_castle_top
+.norm_castle_top:
     mov si, castle_Top
+.draw_castle_top:
     call draw_16x16
     jmp near exit_draw
 
@@ -351,7 +376,7 @@ not_zero:
     cmp al, 12
     jne .chk_used
     mov si, flag_Top
-    call draw_16x16           
+    call draw_16x16
     jmp near exit_draw
 
 .chk_used:
@@ -424,7 +449,6 @@ exit_draw:
     pop ax
     pop bp
     ret
-    
 
 ;------------------------------
 
@@ -736,34 +760,49 @@ draw_enemies:
     mov di, enemy_list
 
 .loop_enemy:
-    mov al, [di]            ; type
+    mov al, [di]
     cmp al, 0
     je .next
 
-    mov bx, [di+2]          
-    sub bx, [cam_x]       
+    mov bx, [di+2]
+    sub bx, [cam_x]
     cmp bx, -16
     jl .next
     cmp bx, 320
     jge .next
 
-    mov dx, [di+4]      
+    mov dx, [di+4]
 
     cmp al, 1
     jne .chk_koopa
+    cmp byte [IS_BONUS_LEVEL], 1
+    jne .norm_dino
+    mov si, dino_elf           
+    jmp .draw_now
+.norm_dino:
     mov si, dino
     jmp .draw_now
 
 .chk_koopa:
     cmp al, 2
     jne .chk_shell
+    cmp byte [IS_BONUS_LEVEL], 1
+    jne .norm_turtle
+    mov si, turtle_christmas         
+    jmp .draw_now
+.norm_turtle:
     mov si, turtle
     jmp .draw_now
 
 .chk_shell:
     cmp al, 3
     jne .next
-    mov si, shell 
+    cmp byte [IS_BONUS_LEVEL], 1
+    jne .norm_shell
+    mov si, shell_christmas          
+    jmp .draw_now
+.norm_shell:
+    mov si, shell
 
 .draw_now:
     push cx
@@ -784,7 +823,6 @@ draw_enemies:
     pop bx
     pop ax
     ret
-
 load_level:
     push ax
     call map_reset
@@ -1300,7 +1338,7 @@ GET_CHAR_SPRITE:
     jmp near .char_yjh
 .char_mario:
 
-    ; --- 0: MARIO ---
+    ;MARIO
     cmp byte [ON_GROUND], 0
     jne .mario_not_jump
     jmp near .mario_jump
@@ -1334,7 +1372,7 @@ GET_CHAR_SPRITE:
     mov si, mario_left
     jmp near .done
 
-    ; --- 1: SANTA ---
+    ; SANTA
 .char_santa:
     cmp byte [ON_GROUND], 0
     jne .santa_not_jump
@@ -1369,7 +1407,7 @@ GET_CHAR_SPRITE:
     mov si, santa_left
     jmp near .done
 
-    ; --- 2: DOKJA ---
+    ; DOKJA
 .char_dokja:
     cmp byte [ON_GROUND], 0
     jne .dokja_not_jump
@@ -1404,7 +1442,7 @@ GET_CHAR_SPRITE:
     mov si, dokja_left
     jmp near .done
 
-    ; --- 3: YJH ---
+    ; YJH
 .char_yjh:
     cmp byte [ON_GROUND], 0
     jne .yjh_not_jump
@@ -1459,3 +1497,49 @@ GET_CHAR_SPRITE:
     pop ax
     ret
 
+
+reset_bonus_stage:
+    PUSH AX
+    PUSH CX
+    PUSH SI
+    PUSH DI
+    PUSH ES
+
+    CALL load_level
+
+    MOV WORD [MARIO_X], 32
+    MOV WORD [MARIO_Y], 168
+    MOV WORD [RESPAWN_X], 32
+    MOV WORD [RESPAWN_Y], 168
+    MOV WORD [VELOCITY_X], 0
+    MOV WORD [VELOCITY_Y], 0
+    MOV BYTE [ON_GROUND], 1
+
+    PUSH DS
+    POP ES
+    MOV SI, init_enemy_list
+    MOV DI, enemy_list
+    MOV CX, 6
+
+.RESTORE_ENEMY:
+    MOV AX, [SI]
+    MOV WORD [DI+2], AX
+    ADD SI, 2
+    MOV AX, [SI]
+    MOV WORD [DI+4], AX
+    ADD SI, 2
+    MOV BYTE [DI], 1
+    CMP CX, 2
+    JG .NOT_KOOPA
+    MOV BYTE [DI], 2
+.NOT_KOOPA:
+    MOV BYTE [DI+1], -1
+    ADD DI, 6
+    LOOP .RESTORE_ENEMY
+
+    POP ES
+    POP DI
+    POP SI
+    POP CX
+    POP AX
+    RET
