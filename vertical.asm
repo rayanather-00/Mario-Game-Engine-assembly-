@@ -322,20 +322,21 @@ IS_SOLID_TILE:
     PUSH DX
     PUSH SI
 
-    ; CONVERT SCREEN X INTO WORLD X
+    ; GET WORLD X AND MAP Y
     MOV AX, [BP+6]
     ADD AX, [cam_x]
-    PUSH AX
+    MOV BX, AX
 
-    ; CONVERT SCREEN Y INTO MAP Y
     MOV AX, [BP+4]
     SUB AX, 8
-    PUSH AX
+    MOV DX, AX
 
+    ; CHECK CURRENT TILE
+    PUSH BX
+    PUSH DX
     CALL get_tile
     ADD SP, 4
 
-    ; SOLID TILE IDS
     CMP AL, 1
     JE .SOLID
     CMP AL, 2
@@ -357,8 +358,23 @@ IS_SOLID_TILE:
     CMP AL, 13
     JE .SOLID
 
+    ; CHECK PREVIOUS TILE FOR THE SECOND HALF OF PIPES
+    MOV AX, BX
+    AND AX, 0FFF0H
+    SUB AX, 16
+
+    PUSH AX
+    PUSH DX
+    CALL get_tile
+    ADD SP, 4
+
+    CMP AL, 6
+    JE .SOLID
+    CMP AL, 11
+    JE .SOLID
+
     XOR AL, AL
-    JMP NEAR .DONE
+    JMP .DONE
 
 .SOLID:
     MOV AL, 1
@@ -372,6 +388,7 @@ IS_SOLID_TILE:
     RET
 
 
+
     CHECK_WALL_CONTACT:
         PUSH AX
         PUSH BX
@@ -381,7 +398,9 @@ IS_SOLID_TILE:
         JMP NEAR .DONE
 
     .CHECK_DIRECTION:
-        JL .CHECK_LEFT
+        JNL .SKIP_LEFT
+        JMP NEAR .CHECK_LEFT
+        .SKIP_LEFT:
 
         ; CHECK RIGHT UPPER CORNER
         MOV AX, [MARIO_X]
@@ -411,17 +430,69 @@ IS_SOLID_TILE:
         JMP NEAR .DONE
 
     .RIGHT_HIT:
-        MOV AX, [MARIO_X]
-        ADD AX, [cam_x]
-        ADD AX, 15
-        AND AX, 0FFF0H
-        SUB AX, 16
-        SUB AX, [cam_x]
+    PUSH CX
+    PUSH DX
 
-        MOV [MARIO_X], AX
-        MOV BYTE [MARIO_X_FRAC], 0
-        MOV WORD [VELOCITY_X], 0
-        JMP NEAR .DONE
+    ; GET WORLD X OF MARIO'S RIGHT EDGE
+    MOV AX, [MARIO_X]
+    ADD AX, [cam_x]
+    ADD AX, 15
+
+    ; GET LEFT EDGE OF THE 16-PIXEL CELL
+    AND AX, 0FFF0H
+    MOV DX, AX
+
+    ; CHECK THE TILE AT MARIO'S FEET
+    MOV AX, [MARIO_Y]
+    ADD AX, 14
+    SUB AX, 8
+
+    PUSH DX
+    PUSH AX
+    CALL get_tile
+    ADD SP, 4
+
+    ; IF CURRENT CELL IS EMPTY, CHECK PREVIOUS CELL
+    CMP AL, 0
+    JNE .RIGHT_SNAP
+
+    MOV AX, DX
+    SUB AX, 16
+
+    MOV BX, [MARIO_Y]
+    ADD BX, 14
+    SUB BX, 8
+
+    PUSH AX
+    PUSH BX
+    CALL get_tile
+    ADD SP, 4
+
+    ; PREVIOUS CELL CONTAINS THE PIPE
+    CMP AL, 6
+    JE .PIPE_SECOND_HALF
+
+    CMP AL, 11
+    JE .PIPE_SECOND_HALF
+
+    JMP .RIGHT_SNAP
+
+.PIPE_SECOND_HALF:
+    SUB DX, 16
+
+    .RIGHT_SNAP:
+    ; PLACE MARIO BEFORE THE SOLID OBJECT
+    MOV AX, DX
+    SUB AX, 16
+    SUB AX, [cam_x]
+
+    MOV [MARIO_X], AX
+    MOV BYTE [MARIO_X_FRAC], 0
+    MOV WORD [VELOCITY_X], 0
+
+    POP DX
+    POP CX
+    JMP NEAR .DONE
 
     .CHECK_LEFT:
         ; CHECK LEFT UPPER CORNER
@@ -1121,18 +1192,23 @@ CHECK_ENEMY_WALL:
     PUSH BX
     PUSH DX
 
-    MOV AX, [DI+2]
+    MOV BX, [DI+2]
 
     CMP BYTE [DI+1], 0
     JG .RIGHT
 
-    ; CHECK LEFT SIDE
-    DEC AX
+    ; PREDICT NEXT LEFT POSITION
+    MOV AL, [DI+1]
+    CBW
+    ADD AX, BX
     JMP .CHECK
 
 .RIGHT:
-    ; CHECK RIGHT SIDE
-    ADD AX, 16
+    ; PREDICT NEXT RIGHT POSITION
+    ADD BX, 15
+    MOV AL, [DI+1]
+    CBW
+    ADD AX, BX
 
 .CHECK:
     SUB AX, [cam_x]
